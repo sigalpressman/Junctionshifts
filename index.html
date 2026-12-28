@@ -128,7 +128,7 @@
         <details id="cloud-sync-details" class="bg-blue-50/70 rounded-xl border border-blue-200 p-4 mb-4" open>
           <summary class="font-bold text-sm text-blue-950 cursor-pointer select-none">☁️ סנכרון משותף לכל המכשירים (Firebase Realtime Database)</summary>
           <p class="text-xs text-blue-900 mt-2 leading-relaxed">
-            כדי שכל מי שפותח את הקישור בטלפון או במחשב יראה את אותן משמרות, נרשמים, נהלים ומיתוג — הזיני כאן את כתובת ה-Database URL של Firebase (למשל <code class="bg-white px-1 rounded">https://my-app-default-rtdb.europe-west1.firebasedatabase.app</code>) ומזהה חדר/צוות.
+            הזיני את כתובת ה-Database URL של Firebase ומזהה חדר/צוות. אם יש שגיאת קריאה, התג בכותרת יציג את הסיבה המדויקת.
           </p>
           <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="md:col-span-2">
@@ -202,7 +202,6 @@
 
     <!-- SHIFTS VIEW -->
     <section id="view-shifts">
-      <!-- Stats -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
         <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
           <div class="text-xs text-slate-500 font-medium">סה"כ משמרות</div>
@@ -222,7 +221,6 @@
         </div>
       </div>
 
-      <!-- Filters -->
       <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <button id="filter-all" onclick="setFilter('all')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-white transition">הכל</button>
@@ -236,7 +234,6 @@
         </div>
       </div>
 
-      <!-- My Shifts Banner -->
       <div id="my-shifts-banner" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-sm font-bold text-blue-900">מציג משמרות עבור:</span>
@@ -245,7 +242,6 @@
         <span id="my-shifts-summary" class="text-xs font-semibold text-blue-800 bg-blue-100 px-3 py-1 rounded-full">0 משמרות</span>
       </div>
 
-      <!-- Shifts Container -->
       <div id="shifts-container" class="space-y-6"></div>
     </section>
 
@@ -260,10 +256,8 @@
           + הוסף נוהל / הודעה
         </button>
       </div>
-
       <div id="procedures-container" class="space-y-4"></div>
     </section>
-
   </main>
 
   <!-- Register Modal -->
@@ -279,7 +273,6 @@
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">מספר טלפון (לתזכורות SMS / WhatsApp - מוצג למנהל בלבד)</label>
           <input id="register-phone-input" type="tel" required placeholder="050-1234567" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-left" dir="ltr" />
-          <p class="text-[11px] text-slate-400 mt-1">לשמירה על פרטיותך, מספר הטלפון גלוי רק במצב ניהול.</p>
         </div>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="closeModal('register-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">ביטול</button>
@@ -350,7 +343,6 @@
     </div>
   </div>
 
-  <!-- Footer -->
   <footer class="text-center text-xs text-slate-400 py-6">
     נבנה לניהול והרשמה נוחה למשמרות · תומך בסנכרון ענן (Firebase) ובגיבוי JSON
   </footer>
@@ -373,12 +365,50 @@
         {
           id: 'proc-1',
           title: 'ברוכים הבאים ללוח המשמרות',
-          content: 'כאן ניתן להירשם למשמרות פנויות, לבטל רישום במידת הצורך ולצפות בנהלים עדכניים. במידה ונרשמתן, לחצו על "המשמרות שלי" כדי לראות את כל המשמרות שלכן.',
+          content: 'כאן ניתן להירשם למשמרות פנויות, לבטל רישום במידת הצורך ולצפות בנהלים עדכניים.',
           urgent: false,
           updatedAt: new Date().toLocaleDateString('he-IL')
         }
       ]
     };
+
+    function cloneDefaultState() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function toArraySafe(val) {
+      if (Array.isArray(val)) return val.filter(Boolean);
+      if (val && typeof val === 'object') return Object.values(val).filter(Boolean);
+      return [];
+    }
+
+    function normalizeState(parsed) {
+      const base = cloneDefaultState();
+      const srcObj = (parsed && typeof parsed === 'object') ? parsed : {};
+      const brandingSrc = (srcObj.branding && typeof srcObj.branding === 'object') ? srcObj.branding : {};
+      const shiftsArr = toArraySafe(srcObj.shifts).map(s => ({
+        id: String(s.id || ('shift-' + Math.random().toString(36).slice(2, 8))),
+        date: String(s.date || ''),
+        title: String(s.title || ''),
+        time: String(s.time || ''),
+        capacity: Number(s.capacity) || 1,
+        attendees: toArraySafe(s.attendees)
+      }));
+      const procsArr = toArraySafe(srcObj.procedures);
+      return {
+        updatedAt: Number(srcObj.updatedAt) || 0,
+        adminPassword: String(srcObj.adminPassword || base.adminPassword),
+        branding: {
+          title: String(brandingSrc.title || base.branding.title),
+          subtitle: brandingSrc.subtitle !== undefined ? String(brandingSrc.subtitle) : base.branding.subtitle,
+          primary: String(brandingSrc.primary || base.branding.primary),
+          secondary: String(brandingSrc.secondary || base.branding.secondary),
+          logo: String(brandingSrc.logo || '')
+        },
+        shifts: shiftsArr,
+        procedures: (srcObj.procedures !== undefined) ? procsArr : base.procedures
+      };
+    }
 
     let cloudConfig = loadCloudConfig();
     let state = loadState();
@@ -428,10 +458,14 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(state)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          const errText = await res.text().catch(() => '');
+          throw new Error(`HTTP ${res.status} ${errText.slice(0, 120)}`);
+        }
         updateSyncBadge('מסונכרן לענן ✓', 'ok');
       } catch (err) {
-        updateSyncBadge('שגיאת סנכרון ענן', 'err');
+        console.error('pushToCloud error:', err);
+        updateSyncBadge(`שגיאת כתיבה (${err.message || 'רשת'})`, 'err');
       }
     }
 
@@ -441,18 +475,28 @@
         if (showAlert) alert('יש להזין קודם כתובת Firebase Database URL.');
         return;
       }
+      let stage = 'fetch';
       try {
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const sep = endpoint.includes('?') ? '&' : '?';
+        const res = await fetch(`${endpoint}${sep}_t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) {
+          stage = `HTTP ${res.status}`;
+          const errText = await res.text().catch(() => '');
+          throw new Error(`${stage} ${errText.slice(0, 140)}`);
+        }
+        stage = 'json';
         const remote = await res.json();
-        if (!remote) {
+        if (remote === null || remote === undefined) {
+          updateSyncBadge('מחובר לענן (חדר ריק)', 'ok');
           if (showAlert) alert('לא נמצאו נתונים בענן עבור חדר זה עדיין.');
           return;
         }
-        const localTs = state.updatedAt || 0;
-        const remoteTs = remote.updatedAt || 0;
+        stage = 'normalize';
+        const normalized = normalizeState(remote);
+        const localTs = Number(state.updatedAt) || 0;
+        const remoteTs = Number(normalized.updatedAt) || 0;
         if (remoteTs >= localTs || showAlert) {
-          state = normalizeState(remote);
+          state = normalized;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           applyBranding();
           renderShifts();
@@ -461,8 +505,12 @@
         updateSyncBadge('מסונכרן לענן ✓', 'ok');
         if (showAlert) alert('הנתונים נמשכו מהענן בהצלחה!');
       } catch (err) {
-        updateSyncBadge('שגיאת קריאה מהענן', 'err');
-        if (showAlert) alert('לא הצלחתי למשוך נתונים מהענן. בדקי את ה-URL ואת כללי הקריאה/כתיבה ב-Firebase.');
+        console.error('pullFromCloud error:', stage, err);
+        const reason = (err && err.message) ? err.message : stage;
+        updateSyncBadge(`שגיאת קריאה (${reason.slice(0, 45)})`, 'err');
+        if (showAlert) {
+          alert(`לא הצלחתי למשוך נתונים מהענן (${reason}).\nבדקי את ה-URL ואת כללי הקריאה (.read) ב-Firebase Realtime Database.`);
+        }
       }
     }
 
@@ -512,9 +560,7 @@
 
     function formatPhoneForWhatsApp(phone) {
       let digits = String(phone || '').replace(/\D/g, '');
-      if (digits.startsWith('0')) {
-        digits = '972' + digits.slice(1);
-      }
+      if (digits.startsWith('0')) digits = '972' + digits.slice(1);
       return digits;
     }
 
@@ -522,40 +568,24 @@
       return `היי ${attendeeName}, תזכורת למשמרת שלך: ${shift.title} בתאריך ${formatDateHeb(shift.date)} בשעות ${shift.time}. תודה רבה!`;
     }
 
-    function normalizeState(parsed) {
-      return {
-        ...structuredClone(DEFAULT_STATE),
-        ...(parsed || {}),
-        branding: { ...DEFAULT_STATE.branding, ...((parsed && parsed.branding) || {}) },
-        shifts: Array.isArray(parsed && parsed.shifts) ? parsed.shifts : [],
-        procedures: Array.isArray(parsed && parsed.procedures) ? parsed.procedures : structuredClone(DEFAULT_STATE.procedures)
-      };
-    }
-
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(DEFAULT_STATE);
+        if (!raw) return cloneDefaultState();
         return normalizeState(JSON.parse(raw));
       } catch {
-        return structuredClone(DEFAULT_STATE);
+        return cloneDefaultState();
       }
     }
 
     function saveState(syncCloud = true) {
       state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      if (syncCloud && getCloudEndpoint()) {
-        pushToCloud();
-      }
+      if (syncCloud && getCloudEndpoint()) pushToCloud();
     }
 
     function exportBackupJson() {
-      const payload = {
-        exportedAt: new Date().toISOString(),
-        cloudConfig,
-        state
-      };
+      const payload = { exportedAt: new Date().toISOString(), cloudConfig, state };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -572,8 +602,7 @@
       reader.onload = function(e) {
         try {
           const parsed = JSON.parse(e.target.result);
-          const nextState = parsed.state ? parsed.state : parsed;
-          state = normalizeState(nextState);
+          state = normalizeState(parsed.state ? parsed.state : parsed);
           if (parsed.cloudConfig && parsed.cloudConfig.url) {
             cloudConfig = {
               url: String(parsed.cloudConfig.url).trim().replace(/\/+$/, ''),
@@ -656,11 +685,7 @@
       reader.readAsDataURL(file);
     }
 
-    function removeLogo() {
-      state.branding.logo = '';
-      saveState(true);
-      applyBranding();
-    }
+    function removeLogo() { state.branding.logo = ''; saveState(true); applyBranding(); }
 
     function saveBranding() {
       state.branding.title = document.getElementById('brand-title-input').value.trim() || DEFAULT_STATE.branding.title;
@@ -674,7 +699,7 @@
 
     function resetBranding() {
       if (!confirm('לאפס את העיצוב והמיתוג לברירת המחדל?')) return;
-      state.branding = structuredClone(DEFAULT_STATE.branding);
+      state.branding = cloneDefaultState().branding;
       saveState(true);
       applyBranding();
     }
@@ -684,29 +709,21 @@
       const procView = document.getElementById('view-procedures');
       const tabShifts = document.getElementById('tab-shifts');
       const tabProc = document.getElementById('tab-procedures');
-
       if (tab === 'shifts') {
-        shiftsView.classList.remove('hidden');
-        procView.classList.add('hidden');
-        tabShifts.classList.add('tab-active');
-        tabShifts.classList.remove('bg-white/10', 'text-slate-200');
-        tabProc.classList.remove('tab-active');
-        tabProc.classList.add('bg-white/10', 'text-slate-200');
+        shiftsView.classList.remove('hidden'); procView.classList.add('hidden');
+        tabShifts.classList.add('tab-active'); tabShifts.classList.remove('bg-white/10', 'text-slate-200');
+        tabProc.classList.remove('tab-active'); tabProc.classList.add('bg-white/10', 'text-slate-200');
       } else {
-        shiftsView.classList.add('hidden');
-        procView.classList.remove('hidden');
-        tabProc.classList.add('tab-active');
-        tabProc.classList.remove('bg-white/10', 'text-slate-200');
-        tabShifts.classList.remove('tab-active');
-        tabShifts.classList.add('bg-white/10', 'text-slate-200');
+        shiftsView.classList.add('hidden'); procView.classList.remove('hidden');
+        tabProc.classList.add('tab-active'); tabProc.classList.remove('bg-white/10', 'text-slate-200');
+        tabShifts.classList.remove('tab-active'); tabShifts.classList.add('bg-white/10', 'text-slate-200');
         renderProcedures();
       }
     }
 
     function handleAdminButton() {
-      if (isAdmin) {
-        document.getElementById('admin-panel').classList.toggle('hidden');
-      } else {
+      if (isAdmin) document.getElementById('admin-panel').classList.toggle('hidden');
+      else {
         document.getElementById('admin-password-input').value = '';
         document.getElementById('admin-login-error').classList.add('hidden');
         openModal('admin-login-modal');
@@ -715,8 +732,7 @@
 
     function submitAdminLogin(e) {
       e.preventDefault();
-      const val = document.getElementById('admin-password-input').value;
-      if (val === state.adminPassword) {
+      if (document.getElementById('admin-password-input').value === state.adminPassword) {
         isAdmin = true;
         closeModal('admin-login-modal');
         document.getElementById('admin-panel').classList.remove('hidden');
@@ -724,8 +740,7 @@
         document.getElementById('admin-btn-text').textContent = 'פאנל ניהול פתוח';
         document.getElementById('add-procedure-btn').classList.remove('hidden');
         syncCloudInputs();
-        renderShifts();
-        renderProcedures();
+        renderShifts(); renderProcedures();
       } else {
         document.getElementById('admin-login-error').classList.remove('hidden');
       }
@@ -737,95 +752,65 @@
       document.getElementById('admin-btn-icon').textContent = '🔒';
       document.getElementById('admin-btn-text').textContent = 'מצב ניהול';
       document.getElementById('add-procedure-btn').classList.add('hidden');
-      renderShifts();
-      renderProcedures();
+      renderShifts(); renderProcedures();
     }
 
-    function openChangePasswordModal() {
-      document.getElementById('new-admin-password').value = '';
-      openModal('change-password-modal');
-    }
-
+    function openChangePasswordModal() { document.getElementById('new-admin-password').value = ''; openModal('change-password-modal'); }
     function submitChangePassword(e) {
       e.preventDefault();
       state.adminPassword = document.getElementById('new-admin-password').value;
-      saveState(true);
-      closeModal('change-password-modal');
-      alert('סיסמת הניהול עודכנה בהצלחה!');
+      saveState(true); closeModal('change-password-modal'); alert('סיסמת הניהול עודכנה בהצלחה!');
     }
 
     function addShift(e) {
       e.preventDefault();
-      const shift = {
+      state.shifts.push({
         id: 'shift-' + Date.now(),
         date: document.getElementById('new-date').value,
         title: document.getElementById('new-title').value.trim(),
         time: document.getElementById('new-time').value.trim(),
         capacity: parseInt(document.getElementById('new-capacity').value, 10) || 1,
         attendees: []
-      };
-      state.shifts.push(shift);
-      saveState(true);
-      e.target.reset();
-      document.getElementById('new-capacity').value = '2';
-      renderShifts();
+      });
+      saveState(true); e.target.reset(); document.getElementById('new-capacity').value = '2'; renderShifts();
     }
 
     function deleteShift(id) {
       if (!confirm('למחוק את המשמרת הזו לצמיתות?')) return;
       state.shifts = state.shifts.filter(s => s.id !== id);
-      saveState(true);
-      renderShifts();
+      saveState(true); renderShifts();
     }
 
     function loadSampleShifts() {
       const today = new Date();
       const fmt = d => d.toISOString().split('T')[0];
-      const d1 = new Date(today);
-      const d2 = new Date(today); d2.setDate(today.getDate() + 1);
-      const d3 = new Date(today); d3.setDate(today.getDate() + 2);
-
-      const samples = [
+      const d1 = new Date(today), d2 = new Date(today), d3 = new Date(today);
+      d2.setDate(today.getDate() + 1); d3.setDate(today.getDate() + 2);
+      state.shifts.push(
         { id: 's-' + Date.now() + '1', date: fmt(d1), title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 3, attendees: [{ name: 'נועה כהן', phone: '050-1234567' }] },
-        { id: 's-' + Date.now() + '2', date: fmt(d1), title: 'משמרת ערב', time: '16:00 - 21:00', capacity: 2, attendees: [{ name: 'דניאל לוי', phone: '052-7654321' }, { name: 'מאיה שרון', phone: '054-1112233' }] },
+        { id: 's-' + Date.now() + '2', date: fmt(d1), title: 'משמרת ערב', time: '16:00 - 21:00', capacity: 2, attendees: [{ name: 'דניאל לוי', phone: '052-7654321' }] },
         { id: 's-' + Date.now() + '3', date: fmt(d2), title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 2, attendees: [] },
-        { id: 's-' + Date.now() + '4', date: fmt(d3), title: 'משמרת צהריים', time: '12:00 - 17:00', capacity: 3, attendees: [{ name: 'רוני אברהם', phone: '053-9876543' }] }
-      ];
-      state.shifts.push(...samples);
-      saveState(true);
-      renderShifts();
+        { id: 's-' + Date.now() + '4', date: fmt(d3), title: 'משמרת צהריים', time: '12:00 - 17:00', capacity: 3, attendees: [] }
+      );
+      saveState(true); renderShifts();
     }
 
     function setFilter(f) {
       currentFilter = f;
       ['all', 'available', 'mine'].forEach(key => {
         const btn = document.getElementById('filter-' + key);
-        if (key === f) {
-          btn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-white transition';
-        } else {
-          btn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
-        }
+        btn.className = key === f
+          ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-white transition'
+          : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
       });
       const banner = document.getElementById('my-shifts-banner');
-      if (f === 'mine') {
-        banner.classList.remove('hidden');
-        document.getElementById('my-name-input').value = myUserName;
-      } else {
-        banner.classList.add('hidden');
-      }
+      if (f === 'mine') { banner.classList.remove('hidden'); document.getElementById('my-name-input').value = myUserName; }
+      else banner.classList.add('hidden');
       renderShifts();
     }
 
-    function updateMyName(val) {
-      myUserName = val.trim();
-      localStorage.setItem('shifts_my_name', myUserName);
-      renderShifts();
-    }
-
-    function clearDateFilter() {
-      document.getElementById('date-filter').value = '';
-      renderShifts();
-    }
+    function updateMyName(val) { myUserName = val.trim(); localStorage.setItem('shifts_my_name', myUserName); renderShifts(); }
+    function clearDateFilter() { document.getElementById('date-filter').value = ''; renderShifts(); }
 
     function openRegisterModal(shiftId) {
       selectedShiftId = shiftId;
@@ -841,26 +826,14 @@
       e.preventDefault();
       const name = document.getElementById('register-name-input').value.trim();
       const phone = document.getElementById('register-phone-input').value.trim();
-      if (!name || !phone || !selectedShiftId) return;
       const shift = state.shifts.find(s => s.id === selectedShiftId);
-      if (!shift) return;
-      if (shift.attendees.length >= shift.capacity) {
-        alert('המשמרת כבר מלאה.');
-        closeModal('register-modal');
-        return;
-      }
-      if (shift.attendees.some(a => getAttendeeName(a) === name)) {
-        alert('השם הזה כבר רשום למשמרת.');
-        return;
-      }
+      if (!name || !phone || !shift) return;
+      if (shift.attendees.length >= shift.capacity) { alert('המשמרת כבר מלאה.'); closeModal('register-modal'); return; }
+      if (shift.attendees.some(a => getAttendeeName(a) === name)) { alert('השם הזה כבר רשום למשמרת.'); return; }
       shift.attendees.push({ name, phone });
-      myUserName = name;
-      myUserPhone = phone;
-      localStorage.setItem('shifts_my_name', name);
-      localStorage.setItem('shifts_my_phone', phone);
-      saveState(true);
-      closeModal('register-modal');
-      renderShifts();
+      myUserName = name; myUserPhone = phone;
+      localStorage.setItem('shifts_my_name', name); localStorage.setItem('shifts_my_phone', phone);
+      saveState(true); closeModal('register-modal'); renderShifts();
     }
 
     function removeAttendee(shiftId, name) {
@@ -868,135 +841,88 @@
       const shift = state.shifts.find(s => s.id === shiftId);
       if (!shift) return;
       shift.attendees = shift.attendees.filter(a => getAttendeeName(a) !== name);
-      saveState(true);
-      renderShifts();
+      saveState(true); renderShifts();
     }
 
     function formatDateHeb(dateStr) {
       if (!dateStr) return '';
-      const d = new Date(dateStr + 'T00:00:00');
-      return d.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      return new Date(dateStr + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
 
     function renderShifts() {
       const container = document.getElementById('shifts-container');
       const dateFilter = document.getElementById('date-filter').value;
-
       const total = state.shifts.length;
       const open = state.shifts.filter(s => s.attendees.length === 0).length;
       const full = state.shifts.filter(s => s.attendees.length >= s.capacity).length;
-      const partial = total - open - full;
       document.getElementById('stat-total').textContent = total;
       document.getElementById('stat-open').textContent = open;
-      document.getElementById('stat-partial').textContent = partial;
+      document.getElementById('stat-partial').textContent = total - open - full;
       document.getElementById('stat-full').textContent = full;
 
       let filtered = [...state.shifts].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
       if (dateFilter) filtered = filtered.filter(s => s.date === dateFilter);
       if (currentFilter === 'available') filtered = filtered.filter(s => s.attendees.length < s.capacity);
       if (currentFilter === 'mine') {
-        if (!myUserName) filtered = [];
-        else filtered = filtered.filter(s => s.attendees.some(a => getAttendeeName(a).includes(myUserName)));
+        filtered = myUserName ? filtered.filter(s => s.attendees.some(a => getAttendeeName(a).includes(myUserName))) : [];
         document.getElementById('my-shifts-summary').textContent = `${filtered.length} משמרות`;
       }
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">
-          ${state.shifts.length === 0 ? 'אין עדיין משמרות. היכנסי למצב ניהול (סיסמה: 1234) כדי להוסיף משמרות.' : 'לא נמצאו משמרות תואמות לסינון שנבחר.'}
-        </div>`;
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">אין משמרות להצגה.</div>`;
         return;
       }
 
       const grouped = {};
-      filtered.forEach(s => {
-        if (!grouped[s.date]) grouped[s.date] = [];
-        grouped[s.date].push(s);
-      });
+      filtered.forEach(s => { (grouped[s.date] = grouped[s.date] || []).push(s); });
 
       container.innerHTML = Object.keys(grouped).map(date => `
         <div>
           <h3 class="text-sm font-bold text-slate-600 mb-3 flex items-center gap-2">
-            <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
-            ${formatDateHeb(date)}
+            <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>${formatDateHeb(date)}
           </h3>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             ${grouped[date].map(s => {
               const count = s.attendees.length;
               const pct = Math.min(100, Math.round((count / s.capacity) * 100));
               const isFull = count >= s.capacity;
-              const isPartial = count > 0 && !isFull;
-              const badgeClass = isFull ? 'bg-rose-100 text-rose-700' : (isPartial ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
-              const barClass = isFull ? 'bg-rose-500' : (isPartial ? 'bg-amber-500' : 'bg-emerald-500');
-              const statusText = isFull ? 'תפוסה' : (isPartial ? 'מלאה חלקית' : 'פנויה');
-
+              const badgeClass = isFull ? 'bg-rose-100 text-rose-700' : (count > 0 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+              const barClass = isFull ? 'bg-rose-500' : (count > 0 ? 'bg-amber-500' : 'bg-emerald-500');
+              const statusText = isFull ? 'תפוסה' : (count > 0 ? 'מלאה חלקית' : 'פנויה');
               return `
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
                   <div>
                     <div class="flex items-start justify-between gap-2 mb-2">
-                      <div>
-                        <h4 class="font-bold text-slate-900 text-base">${escapeHtml(s.title)}</h4>
-                        <p class="text-xs text-slate-500 mt-0.5">🕒 ${escapeHtml(s.time)}</p>
-                      </div>
+                      <div><h4 class="font-bold text-slate-900 text-base">${escapeHtml(s.title)}</h4><p class="text-xs text-slate-500 mt-0.5">🕒 ${escapeHtml(s.time)}</p></div>
                       <span class="text-xs font-bold px-2.5 py-1 rounded-full ${badgeClass}">${statusText}</span>
                     </div>
-
                     <div class="mt-3 mb-3">
-                      <div class="flex justify-between text-xs text-slate-600 font-medium mb-1">
-                        <span>רשומים: ${count}/${s.capacity}</span>
-                        <span>${pct}%</span>
-                      </div>
-                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full ${barClass} transition-all" style="width:${pct}%"></div>
-                      </div>
+                      <div class="flex justify-between text-xs text-slate-600 font-medium mb-1"><span>רשומים: ${count}/${s.capacity}</span><span>${pct}%</span></div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${barClass}" style="width:${pct}%"></div></div>
                     </div>
-
                     <div class="mb-4 min-h-[28px] ${isAdmin ? 'space-y-2' : 'flex flex-wrap gap-1.5'}">
-                      ${s.attendees.length === 0 ? '<span class="text-xs text-slate-400">אין נרשמים עדיין</span>' :
-                        s.attendees.map(a => {
-                          const name = getAttendeeName(a);
-                          const phone = getAttendeePhone(a);
-                          if (!isAdmin) {
-                            return `
-                              <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-medium px-2.5 py-1 rounded-full">
-                                ${escapeHtml(name)}
-                                <button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" title="בטל רישום" class="text-slate-400 hover:text-red-600 font-bold mr-0.5">×</button>
-                              </span>
-                            `;
-                          }
-                          const msg = encodeURIComponent(buildReminderMessage(s, name));
-                          const smsHref = phone ? `sms:${formatPhoneForSms(phone)}?body=${msg}` : '';
-                          const waHref = phone ? `https://wa.me/${formatPhoneForWhatsApp(phone)}?text=${msg}` : '';
-                          return `
-                            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                              <div>
-                                <div class="text-xs font-bold text-slate-800">${escapeHtml(name)}</div>
-                                <div class="text-[11px] text-slate-500" dir="ltr">${phone ? escapeHtml(phone) : 'ללא טלפון'}</div>
-                              </div>
-                              <div class="flex items-center gap-1.5">
-                                ${phone ? `
-                                  <a href="${smsHref}" title="שלח תזכורת SMS" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold transition">SMS</a>
-                                  <a href="${waHref}" target="_blank" rel="noopener" title="שלח תזכורת ב-WhatsApp" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">WhatsApp</a>
-                                ` : ''}
-                                <button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" title="בטל רישום" class="px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold">×</button>
-                              </div>
-                            </div>
-                          `;
-                        }).join('')}
+                      ${s.attendees.length === 0 ? '<span class="text-xs text-slate-400">אין נרשמים עדיין</span>' : s.attendees.map(a => {
+                        const name = getAttendeeName(a), phone = getAttendeePhone(a);
+                        if (!isAdmin) return `<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-medium px-2.5 py-1 rounded-full">${escapeHtml(name)}<button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" class="text-slate-400 hover:text-red-600 font-bold mr-0.5">×</button></span>`;
+                        const msg = encodeURIComponent(buildReminderMessage(s, name));
+                        return `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                          <div><div class="text-xs font-bold text-slate-800">${escapeHtml(name)}</div><div class="text-[11px] text-slate-500" dir="ltr">${phone ? escapeHtml(phone) : 'ללא טלפון'}</div></div>
+                          <div class="flex items-center gap-1.5">
+                            ${phone ? `<a href="sms:${formatPhoneForSms(phone)}?body=${msg}" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold">SMS</a><a href="https://wa.me/${formatPhoneForWhatsApp(phone)}?text=${msg}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">WhatsApp</a>` : ''}
+                            <button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold">×</button>
+                          </div>
+                        </div>`;
+                      }).join('')}
                     </div>
                   </div>
-
                   <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                    <button onclick="openRegisterModal('${s.id}')" ${isFull ? 'disabled' : ''} class="flex-1 py-2 rounded-xl text-sm font-semibold transition ${isFull ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-primary hover-primary text-white shadow-sm'}">
-                      ${isFull ? 'המשמרת מלאה' : 'הירשם למשמרת'}
-                    </button>
-                    ${isAdmin ? `<button onclick="deleteShift('${s.id}')" title="מחק משמרת" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-bold">🗑</button>` : ''}
+                    <button onclick="openRegisterModal('${s.id}')" ${isFull ? 'disabled' : ''} class="flex-1 py-2 rounded-xl text-sm font-semibold ${isFull ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-primary hover-primary text-white'}">${isFull ? 'המשמרת מלאה' : 'הירשם למשמרת'}</button>
+                    ${isAdmin ? `<button onclick="deleteShift('${s.id}')" class="px-3 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-bold">🗑</button>` : ''}
                   </div>
-                </div>
-              `;
+                </div>`;
             }).join('')}
           </div>
-        </div>
-      `).join('');
+        </div>`).join('');
     }
 
     function openProcedureModal(id = null) {
@@ -1020,78 +946,45 @@
     function submitProcedure(e) {
       e.preventDefault();
       const id = document.getElementById('procedure-edit-id').value;
-      const title = document.getElementById('procedure-title-input').value.trim();
-      const content = document.getElementById('procedure-content-input').value.trim();
-      const urgent = document.getElementById('procedure-urgent-input').checked;
-      const updatedAt = new Date().toLocaleDateString('he-IL');
-
+      const item = {
+        id: id || ('proc-' + Date.now()),
+        title: document.getElementById('procedure-title-input').value.trim(),
+        content: document.getElementById('procedure-content-input').value.trim(),
+        urgent: document.getElementById('procedure-urgent-input').checked,
+        updatedAt: new Date().toLocaleDateString('he-IL')
+      };
       if (id) {
         const idx = state.procedures.findIndex(x => x.id === id);
-        if (idx > -1) state.procedures[idx] = { id, title, content, urgent, updatedAt };
-      } else {
-        state.procedures.unshift({ id: 'proc-' + Date.now(), title, content, urgent, updatedAt });
-      }
-      saveState(true);
-      closeModal('procedure-modal');
-      renderProcedures();
+        if (idx > -1) state.procedures[idx] = item;
+      } else state.procedures.unshift(item);
+      saveState(true); closeModal('procedure-modal'); renderProcedures();
     }
 
     function deleteProcedure(id) {
       if (!confirm('למחוק את הנוהל/ההודעה?')) return;
       state.procedures = state.procedures.filter(x => x.id !== id);
-      saveState(true);
-      renderProcedures();
+      saveState(true); renderProcedures();
     }
 
     function renderProcedures() {
       const container = document.getElementById('procedures-container');
       document.getElementById('procedures-count-badge').textContent = state.procedures.length;
       const sorted = [...state.procedures].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
-
-      if (sorted.length === 0) {
-        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">אין נהלים או הודעות כרגע.</div>`;
-        return;
-      }
-
-      container.innerHTML = sorted.map(p => `
-        <article class="bg-white rounded-2xl p-5 shadow-sm border ${p.urgent ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}">
-          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2">
-              ${p.urgent ? '<span class="bg-red-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">חשוב / דחוף</span>' : ''}
-              <h3 class="font-bold text-slate-900 text-base">${escapeHtml(p.title)}</h3>
+      container.innerHTML = sorted.length === 0
+        ? `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">אין נהלים או הודעות כרגע.</div>`
+        : sorted.map(p => `<article class="bg-white rounded-2xl p-5 shadow-sm border ${p.urgent ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}">
+            <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2">${p.urgent ? '<span class="bg-red-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">חשוב / דחוף</span>' : ''}<h3 class="font-bold text-slate-900 text-base">${escapeHtml(p.title)}</h3></div>
+              <div class="flex items-center gap-2"><span class="text-xs text-slate-400">עודכן: ${escapeHtml(p.updatedAt)}</span>${isAdmin ? `<button onclick="openProcedureModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-semibold">ערוך</button><button onclick="deleteProcedure('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-600 text-xs font-semibold">מחק</button>` : ''}</div>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="text-xs text-slate-400">עודכן: ${escapeHtml(p.updatedAt)}</span>
-              ${isAdmin ? `
-                <button onclick="openProcedureModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">ערוך</button>
-                <button onclick="deleteProcedure('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-600">מחק</button>
-              ` : ''}
-            </div>
-          </div>
-          <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(p.content)}</p>
-        </article>
-      `).join('');
+            <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(p.content)}</p>
+          </article>`).join('');
     }
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    }
-
-    function escapeAttr(str) {
-      return String(str).replace(/'/g, "\'");
-    }
+    function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+    function escapeHtml(str) { return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+    function escapeAttr(str) { return String(str).replace(/'/g, "\'"); }
 
     syncCloudInputs();
     applyBranding();
