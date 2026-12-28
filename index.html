@@ -47,7 +47,10 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span id="sync-status" class="text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-medium">
+          מצב מקומי (לא מחובר לענן)
+        </span>
         <button id="admin-toggle-btn" onclick="handleAdminButton()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-medium transition flex items-center gap-2 border border-white/20">
           <span id="admin-btn-icon">🔒</span>
           <span id="admin-btn-text">מצב ניהול</span>
@@ -76,9 +79,16 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
           <div>
             <h2 class="text-lg font-bold text-slate-900">פאנל ניהול (אדמין)</h2>
-            <p class="text-xs text-slate-500">הוסיפי משמרות, שלחי תזכורות SMS / WhatsApp לנרשמים, עדכני עיצוב ומיתוג או נהלי סיסמה</p>
+            <p class="text-xs text-slate-500">הוסיפי משמרות, חברי סנכרון ענן משותף, שלחי תזכורות או נהלי גיבוי</p>
           </div>
           <div class="flex flex-wrap gap-2">
+            <button onclick="exportBackupJson()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+              ⬇ ייצוא גיבוי JSON
+            </button>
+            <label class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+              ⬆ ייבוא גיבוי
+              <input type="file" accept=".json,application/json" onchange="importBackupJson(event)" class="hidden" />
+            </label>
             <button onclick="openChangePasswordModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
               🔑 שנה סיסמת ניהול
             </button>
@@ -113,6 +123,35 @@
             + הוסף משמרת
           </button>
         </form>
+
+        <!-- Cloud Sync Settings (Firebase Realtime Database REST) -->
+        <details id="cloud-sync-details" class="bg-blue-50/70 rounded-xl border border-blue-200 p-4 mb-4" open>
+          <summary class="font-bold text-sm text-blue-950 cursor-pointer select-none">☁️ סנכרון משותף לכל המכשירים (Firebase Realtime Database)</summary>
+          <p class="text-xs text-blue-900 mt-2 leading-relaxed">
+            כדי שכל מי שפותח את הקישור בטלפון או במחשב יראה את אותן משמרות, נרשמים, נהלים ומיתוג — הזיני כאן את כתובת ה-Database URL של Firebase (למשל <code class="bg-white px-1 rounded">https://my-app-default-rtdb.europe-west1.firebasedatabase.app</code>) ומזהה חדר/צוות.
+          </p>
+          <div class="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Firebase Database URL</label>
+              <input id="firebase-url-input" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white text-left" dir="ltr" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">מזהה לוח (Room ID)</label>
+              <input id="firebase-room-input" type="text" placeholder="main-shifts" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white text-left" dir="ltr" />
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" onclick="saveCloudConfig(true)" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow">
+              הפעל סנכרון והעלה נתונים נוכחיים לענן
+            </button>
+            <button type="button" onclick="pullFromCloud(true)" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold">
+              משוך נתונים מהענן עכשיו
+            </button>
+            <button type="button" onclick="disableCloudSync()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold">
+              נתק סנכרון
+            </button>
+          </div>
+        </details>
 
         <!-- Branding & Design Settings -->
         <details class="bg-slate-50 rounded-xl border border-slate-200 p-4">
@@ -313,12 +352,14 @@
 
   <!-- Footer -->
   <footer class="text-center text-xs text-slate-400 py-6">
-    נבנה לניהול והרשמה נוחה למשמרות · הנתונים נשמרים בדפדפן המקומי (localStorage)
+    נבנה לניהול והרשמה נוחה למשמרות · תומך בסנכרון ענן (Firebase) ובגיבוי JSON
   </footer>
 
   <script>
     const STORAGE_KEY = 'shifts_app_state_v1';
+    const CLOUD_CFG_KEY = 'shifts_cloud_config_v1';
     const DEFAULT_STATE = {
+      updatedAt: 0,
       adminPassword: '1234',
       branding: {
         title: 'ניהול והרשמה למשמרות',
@@ -339,12 +380,123 @@
       ]
     };
 
+    let cloudConfig = loadCloudConfig();
     let state = loadState();
     let isAdmin = false;
     let currentFilter = 'all';
     let selectedShiftId = null;
     let myUserName = localStorage.getItem('shifts_my_name') || '';
     let myUserPhone = localStorage.getItem('shifts_my_phone') || '';
+    let pollTimer = null;
+
+    function loadCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        if (!raw) return { url: '', room: 'main-shifts' };
+        const p = JSON.parse(raw);
+        return { url: (p.url || '').trim().replace(/\/+$/, ''), room: (p.room || 'main-shifts').trim() };
+      } catch {
+        return { url: '', room: 'main-shifts' };
+      }
+    }
+
+    function getCloudEndpoint() {
+      if (!cloudConfig.url) return '';
+      const safeRoom = encodeURIComponent(cloudConfig.room || 'main-shifts');
+      return `${cloudConfig.url}/rooms/${safeRoom}.json`;
+    }
+
+    function updateSyncBadge(text, tone = 'local') {
+      const el = document.getElementById('sync-status');
+      if (!el) return;
+      el.textContent = text;
+      if (tone === 'ok') {
+        el.className = 'text-xs px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 font-medium';
+      } else if (tone === 'err') {
+        el.className = 'text-xs px-3 py-1.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40 font-medium';
+      } else {
+        el.className = 'text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 font-medium';
+      }
+    }
+
+    async function pushToCloud() {
+      const endpoint = getCloudEndpoint();
+      if (!endpoint) return;
+      try {
+        const res = await fetch(endpoint, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        updateSyncBadge('מסונכרן לענן ✓', 'ok');
+      } catch (err) {
+        updateSyncBadge('שגיאת סנכרון ענן', 'err');
+      }
+    }
+
+    async function pullFromCloud(showAlert = false) {
+      const endpoint = getCloudEndpoint();
+      if (!endpoint) {
+        if (showAlert) alert('יש להזין קודם כתובת Firebase Database URL.');
+        return;
+      }
+      try {
+        const res = await fetch(endpoint);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const remote = await res.json();
+        if (!remote) {
+          if (showAlert) alert('לא נמצאו נתונים בענן עבור חדר זה עדיין.');
+          return;
+        }
+        const localTs = state.updatedAt || 0;
+        const remoteTs = remote.updatedAt || 0;
+        if (remoteTs >= localTs || showAlert) {
+          state = normalizeState(remote);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          applyBranding();
+          renderShifts();
+          renderProcedures();
+        }
+        updateSyncBadge('מסונכרן לענן ✓', 'ok');
+        if (showAlert) alert('הנתונים נמשכו מהענן בהצלחה!');
+      } catch (err) {
+        updateSyncBadge('שגיאת קריאה מהענן', 'err');
+        if (showAlert) alert('לא הצלחתי למשוך נתונים מהענן. בדקי את ה-URL ואת כללי הקריאה/כתיבה ב-Firebase.');
+      }
+    }
+
+    function saveCloudConfig(pushNow = false) {
+      const url = (document.getElementById('firebase-url-input').value || '').trim().replace(/\/+$/, '');
+      const room = (document.getElementById('firebase-room-input').value || 'main-shifts').trim() || 'main-shifts';
+      if (!url) {
+        alert('אנא הזיני כתובת Firebase Database URL.');
+        return;
+      }
+      cloudConfig = { url, room };
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+      startCloudPolling();
+      if (pushNow) {
+        state.updatedAt = Date.now();
+        saveState(false);
+        pushToCloud().then(() => alert('הסנכרון הופעל והנתונים הועלו לענן!'));
+      }
+    }
+
+    function disableCloudSync() {
+      cloudConfig = { url: '', room: 'main-shifts' };
+      localStorage.removeItem(CLOUD_CFG_KEY);
+      document.getElementById('firebase-url-input').value = '';
+      if (pollTimer) clearInterval(pollTimer);
+      updateSyncBadge('מצב מקומי (לא מחובר לענן)', 'local');
+    }
+
+    function startCloudPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (!getCloudEndpoint()) return;
+      pullFromCloud(false);
+      pollTimer = setInterval(() => pullFromCloud(false), 6000);
+    }
 
     function getAttendeeName(a) {
       return typeof a === 'string' ? a : (a && a.name ? a.name : '');
@@ -370,23 +522,85 @@
       return `היי ${attendeeName}, תזכורת למשמרת שלך: ${shift.title} בתאריך ${formatDateHeb(shift.date)} בשעות ${shift.time}. תודה רבה!`;
     }
 
+    function normalizeState(parsed) {
+      return {
+        ...structuredClone(DEFAULT_STATE),
+        ...(parsed || {}),
+        branding: { ...DEFAULT_STATE.branding, ...((parsed && parsed.branding) || {}) },
+        shifts: Array.isArray(parsed && parsed.shifts) ? parsed.shifts : [],
+        procedures: Array.isArray(parsed && parsed.procedures) ? parsed.procedures : structuredClone(DEFAULT_STATE.procedures)
+      };
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(DEFAULT_STATE);
-        const parsed = JSON.parse(raw);
-        return {
-          ...structuredClone(DEFAULT_STATE),
-          ...parsed,
-          branding: { ...DEFAULT_STATE.branding, ...(parsed.branding || {}) }
-        };
+        return normalizeState(JSON.parse(raw));
       } catch {
         return structuredClone(DEFAULT_STATE);
       }
     }
 
-    function saveState() {
+    function saveState(syncCloud = true) {
+      state.updatedAt = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (syncCloud && getCloudEndpoint()) {
+        pushToCloud();
+      }
+    }
+
+    function exportBackupJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        cloudConfig,
+        state
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shifts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJson(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const nextState = parsed.state ? parsed.state : parsed;
+          state = normalizeState(nextState);
+          if (parsed.cloudConfig && parsed.cloudConfig.url) {
+            cloudConfig = {
+              url: String(parsed.cloudConfig.url).trim().replace(/\/+$/, ''),
+              room: String(parsed.cloudConfig.room || 'main-shifts').trim()
+            };
+            localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cloudConfig));
+            syncCloudInputs();
+            startCloudPolling();
+          }
+          saveState(true);
+          applyBranding();
+          renderShifts();
+          renderProcedures();
+          alert('הגיבוי יובא בהצלחה!');
+        } catch {
+          alert('קובץ הגיבוי אינו תקין.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function syncCloudInputs() {
+      const u = document.getElementById('firebase-url-input');
+      const r = document.getElementById('firebase-room-input');
+      if (u) u.value = cloudConfig.url || '';
+      if (r) r.value = cloudConfig.room || 'main-shifts';
     }
 
     function applyBranding() {
@@ -434,7 +648,7 @@
           canvas.width = w; canvas.height = h;
           canvas.getContext('2d').drawImage(img, 0, 0, w, h);
           state.branding.logo = canvas.toDataURL('image/png', 0.85);
-          saveState();
+          saveState(true);
           applyBranding();
         };
         img.src = e.target.result;
@@ -444,7 +658,7 @@
 
     function removeLogo() {
       state.branding.logo = '';
-      saveState();
+      saveState(true);
       applyBranding();
     }
 
@@ -453,7 +667,7 @@
       state.branding.subtitle = document.getElementById('brand-subtitle-input').value.trim();
       state.branding.primary = document.getElementById('brand-primary-input').value;
       state.branding.secondary = document.getElementById('brand-secondary-input').value;
-      saveState();
+      saveState(true);
       applyBranding();
       alert('העיצוב והמיתוג נשמרו בהצלחה!');
     }
@@ -461,7 +675,7 @@
     function resetBranding() {
       if (!confirm('לאפס את העיצוב והמיתוג לברירת המחדל?')) return;
       state.branding = structuredClone(DEFAULT_STATE.branding);
-      saveState();
+      saveState(true);
       applyBranding();
     }
 
@@ -509,6 +723,7 @@
         document.getElementById('admin-btn-icon').textContent = '🔓';
         document.getElementById('admin-btn-text').textContent = 'פאנל ניהול פתוח';
         document.getElementById('add-procedure-btn').classList.remove('hidden');
+        syncCloudInputs();
         renderShifts();
         renderProcedures();
       } else {
@@ -534,7 +749,7 @@
     function submitChangePassword(e) {
       e.preventDefault();
       state.adminPassword = document.getElementById('new-admin-password').value;
-      saveState();
+      saveState(true);
       closeModal('change-password-modal');
       alert('סיסמת הניהול עודכנה בהצלחה!');
     }
@@ -550,7 +765,7 @@
         attendees: []
       };
       state.shifts.push(shift);
-      saveState();
+      saveState(true);
       e.target.reset();
       document.getElementById('new-capacity').value = '2';
       renderShifts();
@@ -559,7 +774,7 @@
     function deleteShift(id) {
       if (!confirm('למחוק את המשמרת הזו לצמיתות?')) return;
       state.shifts = state.shifts.filter(s => s.id !== id);
-      saveState();
+      saveState(true);
       renderShifts();
     }
 
@@ -577,7 +792,7 @@
         { id: 's-' + Date.now() + '4', date: fmt(d3), title: 'משמרת צהריים', time: '12:00 - 17:00', capacity: 3, attendees: [{ name: 'רוני אברהם', phone: '053-9876543' }] }
       ];
       state.shifts.push(...samples);
-      saveState();
+      saveState(true);
       renderShifts();
     }
 
@@ -643,7 +858,7 @@
       myUserPhone = phone;
       localStorage.setItem('shifts_my_name', name);
       localStorage.setItem('shifts_my_phone', phone);
-      saveState();
+      saveState(true);
       closeModal('register-modal');
       renderShifts();
     }
@@ -653,7 +868,7 @@
       const shift = state.shifts.find(s => s.id === shiftId);
       if (!shift) return;
       shift.attendees = shift.attendees.filter(a => getAttendeeName(a) !== name);
-      saveState();
+      saveState(true);
       renderShifts();
     }
 
@@ -816,7 +1031,7 @@
       } else {
         state.procedures.unshift({ id: 'proc-' + Date.now(), title, content, urgent, updatedAt });
       }
-      saveState();
+      saveState(true);
       closeModal('procedure-modal');
       renderProcedures();
     }
@@ -824,7 +1039,7 @@
     function deleteProcedure(id) {
       if (!confirm('למחוק את הנוהל/ההודעה?')) return;
       state.procedures = state.procedures.filter(x => x.id !== id);
-      saveState();
+      saveState(true);
       renderProcedures();
     }
 
@@ -878,9 +1093,11 @@
       return String(str).replace(/'/g, "\'");
     }
 
+    syncCloudInputs();
     applyBranding();
     renderShifts();
     renderProcedures();
+    startCloudPolling();
   </script>
 </body>
 </html>
