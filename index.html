@@ -543,6 +543,7 @@
         const remoteTs = Number(normalized.updatedAt) || 0;
         if (remoteTs >= localTs || showAlert) {
           state = normalized;
+          syncRollingShifts();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           applyBranding();
           renderShifts();
@@ -1011,9 +1012,77 @@
       return new Date(dateStr + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
 
+    const ACTIVE_DAYS = new Set([0, 1, 2, 3, 4]); // Sunday (0) .. Thursday (4)
+
+    function toIsoDateLocal(dt) {
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTodayIso() {
+      const now = new Date();
+      return toIsoDateLocal(now);
+    }
+
+    function nextActiveDateIso(afterIso) {
+      const [y, m, d] = afterIso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      for (let i = 0; i < 14; i++) {
+        dt.setDate(dt.getDate() + 1);
+        if (ACTIVE_DAYS.has(dt.getDay())) {
+          return toIsoDateLocal(dt);
+        }
+      }
+      return afterIso;
+    }
+
+    function syncRollingShifts() {
+      const todayIso = getTodayIso();
+      if (!Array.isArray(state.shifts) || state.shifts.length === 0) return false;
+
+      const remaining = state.shifts.filter(s => s.date && s.date >= todayIso);
+      const removedCount = state.shifts.length - remaining.length;
+      if (removedCount === 0) return false;
+
+      // Determine the latest active date to roll forward from
+      const existingDates = remaining.map(s => s.date).filter(Boolean).sort();
+      let anchorDate = existingDates.length ? existingDates[existingDates.length - 1] : todayIso;
+      if (anchorDate < todayIso) anchorDate = todayIso;
+
+      // Template shifts from the most recent active day (or default shifts if none remain)
+      const templateSource = remaining.length
+        ? remaining.filter(s => s.date === existingDates[existingDates.length - 1])
+        : [{ title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 2 }];
+
+      // Count how many active days to add (at least 1 per removed past day, capped to avoid runaway)
+      const daysToAdd = Math.min(removedCount, 7);
+      const added = [];
+      let cursor = anchorDate;
+      for (let i = 0; i < daysToAdd; i++) {
+        cursor = nextActiveDateIso(cursor);
+        templateSource.forEach((tpl, idx) => {
+          added.push({
+            id: `shift-${cursor}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            date: cursor,
+            title: tpl.title || 'משמרת',
+            time: tpl.time || '08:00 - 13:00',
+            capacity: Number(tpl.capacity) || 2,
+            attendees: []
+          });
+        });
+      }
+
+      state.shifts = [...remaining, ...added];
+      saveState(true);
+      return true;
+    }
+
     function renderShifts() {
       const container = document.getElementById('shifts-container');
       const dateFilter = document.getElementById('date-filter').value;
+      syncRollingShifts();
       const total = state.shifts.length;
       const open = state.shifts.filter(s => s.attendees.length === 0).length;
       const full = state.shifts.filter(s => s.attendees.length >= s.capacity).length;
