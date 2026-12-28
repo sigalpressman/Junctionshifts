@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ניהול והרשמה למשמרות</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #2563eb;
+      --secondary: #0f172a;
+    }
+    body {
+      font-family: 'Heebo', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .bg-primary { background-color: var(--primary); }
+    .text-primary { color: var(--primary); }
+    .border-primary { border-color: var(--primary); }
+    .bg-secondary { background-color: var(--secondary); }
+    .hover-primary:hover { filter: brightness(0.92); }
+    .tab-active {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-secondary text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <img id="app-logo" src="" alt="לוגו" class="w-11 h-11 rounded-xl object-cover bg-white/10 hidden" />
+        <div id="default-logo-icon" class="w-11 h-11 rounded-xl bg-primary flex items-center justify-center text-white font-bold text-xl shadow">
+          מ
+        </div>
+        <div>
+          <h1 id="app-title" class="text-xl md:text-2xl font-bold leading-tight">ניהול והרשמה למשמרות</h1>
+          <p id="app-subtitle" class="text-xs md:text-sm text-slate-300">צפייה בזמינות, הרשמה מהירה וניהול בזמן אמת</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="admin-toggle-btn" onclick="handleAdminButton()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-medium transition flex items-center gap-2 border border-white/20">
+          <span id="admin-btn-icon">🔒</span>
+          <span id="admin-btn-text">מצב ניהול</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 flex gap-2 pb-0">
+      <button id="tab-shifts" onclick="switchTab('shifts')" class="px-5 py-2.5 rounded-t-xl text-sm font-semibold transition tab-active">
+        לוח משמרות
+      </button>
+      <button id="tab-procedures" onclick="switchTab('procedures')" class="px-5 py-2.5 rounded-t-xl text-sm font-semibold transition bg-white/10 text-slate-200 hover:bg-white/20 flex items-center gap-2">
+        נהלים
+        <span id="procedures-count-badge" class="bg-amber-500 text-white text-xs px-2 py-0.5 rounded-full font-bold">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- Admin Panel -->
+    <section id="admin-panel" class="hidden mb-6 space-y-4">
+      <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">פאנל ניהול (אדמין)</h2>
+            <p class="text-xs text-slate-500">הוסיפי משמרות, עדכני עיצוב ומיתוג או נהלי סיסמה</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openChangePasswordModal()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+              🔑 שנה סיסמת ניהול
+            </button>
+            <button onclick="loadSampleShifts()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+              ✨ טען משמרות לדוגמה
+            </button>
+            <button onclick="logoutAdmin()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+              יציאה ממצב ניהול
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Shift Form -->
+        <form onsubmit="addShift(event)" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end mb-5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">תאריך</label>
+            <input id="new-date" type="date" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">שם המשמרת</label>
+            <input id="new-title" type="text" placeholder="למשל: משמרת בוקר" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">שעות</label>
+            <input id="new-time" type="text" placeholder="08:00 - 14:00" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">כמות נדרשת</label>
+            <input id="new-capacity" type="number" min="1" value="2" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-primary hover-primary text-white font-semibold text-sm shadow transition">
+            + הוסף משמרת
+          </button>
+        </form>
+
+        <!-- Branding & Design Settings -->
+        <details class="bg-slate-50 rounded-xl border border-slate-200 p-4">
+          <summary class="font-bold text-sm text-slate-800 cursor-pointer select-none">🎨 הגדרות עיצוב ומיתוג</summary>
+          <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">שם האפליקציה</label>
+              <input id="brand-title-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">כותרת משנה</label>
+              <input id="brand-subtitle-input" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">צבע ראשי</label>
+              <input id="brand-primary-input" type="color" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer bg-white p-1" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">צבע משני (כותרת עליונה)</label>
+              <input id="brand-secondary-input" type="color" class="w-full h-10 rounded-xl border border-slate-300 cursor-pointer bg-white p-1" />
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-2">ערכות נושא מוכנות</label>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="applyPreset('#2563eb', '#0f172a')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-blue-600 hover:opacity-90">כחול מקצועי</button>
+                <button type="button" onclick="applyPreset('#10b981', '#064e3b')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-500 hover:opacity-90">ירוק מנטה</button>
+                <button type="button" onclick="applyPreset('#7c3aed', '#2e1065')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-violet-600 hover:opacity-90">סגול מודרני</button>
+                <button type="button" onclick="applyPreset('#f97316', '#431407')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-orange-500 hover:opacity-90">כתום חמים</button>
+                <button type="button" onclick="applyPreset('#ec4899', '#500724')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-pink-500 hover:opacity-90">ורוד אלגנטי</button>
+                <button type="button" onclick="applyPreset('#475569', '#0f172a')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-slate-600 hover:opacity-90">אפור קלאסי</button>
+              </div>
+            </div>
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">העלאת לוגו</label>
+              <div class="flex flex-wrap items-center gap-3">
+                <input id="brand-logo-input" type="file" accept="image/*" onchange="handleLogoUpload(event)" class="text-xs text-slate-600" />
+                <button type="button" onclick="removeLogo()" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold">הסר לוגו</button>
+              </div>
+            </div>
+            <div class="md:col-span-2 flex flex-wrap gap-2 pt-2">
+              <button type="button" onclick="saveBranding()" class="px-4 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow">שמור עיצוב ומיתוג</button>
+              <button type="button" onclick="resetBranding()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold">איפוס לברירת מחדל</button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- SHIFTS VIEW -->
+    <section id="view-shifts">
+      <!-- Stats -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+          <div class="text-xs text-slate-500 font-medium">סה"כ משמרות</div>
+          <div id="stat-total" class="text-2xl font-extrabold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-emerald-50 rounded-2xl p-4 shadow-sm border border-emerald-200">
+          <div class="text-xs text-emerald-700 font-medium">פנויות לחלוטין</div>
+          <div id="stat-open" class="text-2xl font-extrabold text-emerald-700 mt-1">0</div>
+        </div>
+        <div class="bg-amber-50 rounded-2xl p-4 shadow-sm border border-amber-200">
+          <div class="text-xs text-amber-700 font-medium">מלאות חלקית</div>
+          <div id="stat-partial" class="text-2xl font-extrabold text-amber-700 mt-1">0</div>
+        </div>
+        <div class="bg-rose-50 rounded-2xl p-4 shadow-sm border border-rose-200">
+          <div class="text-xs text-rose-700 font-medium">תפוסות</div>
+          <div id="stat-full" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="filter-all" onclick="setFilter('all')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-white transition">הכל</button>
+          <button id="filter-available" onclick="setFilter('available')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">משמרות פנויות בלבד</button>
+          <button id="filter-mine" onclick="setFilter('mine')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">👤 המשמרות שלי</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="date-filter" type="date" onchange="renderShifts()" class="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          <button onclick="clearDateFilter()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-600">נקה תאריך</button>
+        </div>
+      </div>
+
+      <!-- My Shifts Banner -->
+      <div id="my-shifts-banner" class="hidden bg-blue-50 border border-blue-200 rounded-2xl p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-bold text-blue-900">מציג משמרות עבור:</span>
+          <input id="my-name-input" type="text" placeholder="הקלידי שם מלא..." oninput="updateMyName(this.value)" class="px-3 py-1.5 rounded-lg border border-blue-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <span id="my-shifts-summary" class="text-xs font-semibold text-blue-800 bg-blue-100 px-3 py-1 rounded-full">0 משמרות</span>
+      </div>
+
+      <!-- Shifts Container -->
+      <div id="shifts-container" class="space-y-6"></div>
+    </section>
+
+    <!-- PROCEDURES VIEW -->
+    <section id="view-procedures" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">נהלים והודעות אדמיניסטרטור</h2>
+          <p class="text-sm text-slate-500">עדכונים חשובים, הנחיות ודגשים למשמרות</p>
+        </div>
+        <button id="add-procedure-btn" onclick="openProcedureModal()" class="hidden px-4 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow transition">
+          + הוסף נוהל / הודעה
+        </button>
+      </div>
+
+      <div id="procedures-container" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- Register Modal -->
+  <div id="register-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
+      <h3 class="text-lg font-bold text-slate-900 mb-1">הרשמה למשמרת</h3>
+      <p id="register-shift-info" class="text-sm text-slate-500 mb-4"></p>
+      <form onsubmit="submitRegistration(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">שם מלא</label>
+          <input id="register-name-input" type="text" required placeholder="למשל: דנה לוי" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('register-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">ביטול</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow">אשר הרשמה</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="admin-login-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+      <h3 class="text-lg font-bold text-slate-900 mb-1">כניסה למצב ניהול</h3>
+      <p class="text-xs text-slate-500 mb-4">הזיני את סיסמת הניהול (ברירת מחדל: <code class="bg-slate-100 px-1.5 py-0.5 rounded font-bold">1234</code>)</p>
+      <form onsubmit="submitAdminLogin(event)" class="space-y-4">
+        <div>
+          <input id="admin-password-input" type="password" required placeholder="סיסמת ניהול" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p id="admin-login-error" class="text-xs text-red-600 font-semibold mt-1 hidden">סיסמה שגויה, נסי שוב.</p>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('admin-login-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">ביטול</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow">כניסה</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change Password Modal -->
+  <div id="change-password-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+      <h3 class="text-lg font-bold text-slate-900 mb-3">שינוי סיסמת ניהול</h3>
+      <form onsubmit="submitChangePassword(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">סיסמה חדשה</label>
+          <input id="new-admin-password" type="password" required minlength="3" placeholder="לפחות 3 תווים" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('change-password-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">ביטול</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow">שמור סיסמה</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Procedure Modal -->
+  <div id="procedure-modal" class="fixed inset-0 modal-backdrop hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6">
+      <h3 id="procedure-modal-title" class="text-lg font-bold text-slate-900 mb-4">הוספת נוהל / הודעה</h3>
+      <form onsubmit="submitProcedure(event)" class="space-y-4">
+        <input id="procedure-edit-id" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">כותרת</label>
+          <input id="procedure-title-input" type="text" required placeholder="למשל: הגעה למשמרת בוקר" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">תוכן הנוהל / ההודעה</label>
+          <textarea id="procedure-content-input" rows="4" required placeholder="כתבי כאן את הפירוט..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <label class="flex items-center gap-2 text-sm font-medium text-slate-700 cursor-pointer">
+          <input id="procedure-urgent-input" type="checkbox" class="w-4 h-4 accent-red-600" />
+          סמן כהודעה דחופה / חשובה (מופיעה בראש הרשימה)
+        </label>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('procedure-modal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">ביטול</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-primary hover-primary text-white text-sm font-semibold shadow">שמור</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="text-center text-xs text-slate-400 py-6">
+    נבנה לניהול והרשמה נוחה למשמרות · הנתונים נשמרים בדפדפן המקומי (localStorage)
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'shifts_app_state_v1';
+    const DEFAULT_STATE = {
+      adminPassword: '1234',
+      branding: {
+        title: 'ניהול והרשמה למשמרות',
+        subtitle: 'צפייה בזמינות, הרשמה מהירה וניהול בזמן אמת',
+        primary: '#2563eb',
+        secondary: '#0f172a',
+        logo: ''
+      },
+      shifts: [],
+      procedures: [
+        {
+          id: 'proc-1',
+          title: 'ברוכים הבאים ללוח המשמרות',
+          content: 'כאן ניתן להירשם למשמרות פנויות, לבטל רישום במידת הצורך ולצפות בנהלים עדכניים. במידה ונרשמתן, לחצו על "המשמרות שלי" כדי לראות את כל המשמרות שלכן.',
+          urgent: false,
+          updatedAt: new Date().toLocaleDateString('he-IL')
+        }
+      ]
+    };
+
+    let state = loadState();
+    let isAdmin = false;
+    let currentFilter = 'all';
+    let selectedShiftId = null;
+    let myUserName = localStorage.getItem('shifts_my_name') || '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          branding: { ...DEFAULT_STATE.branding, ...(parsed.branding || {}) }
+        };
+      } catch {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applyBranding() {
+      const b = state.branding;
+      document.documentElement.style.setProperty('--primary', b.primary);
+      document.documentElement.style.setProperty('--secondary', b.secondary);
+      document.getElementById('app-title').textContent = b.title;
+      document.getElementById('app-subtitle').textContent = b.subtitle;
+      document.title = b.title;
+
+      const logoEl = document.getElementById('app-logo');
+      const defaultIcon = document.getElementById('default-logo-icon');
+      if (b.logo) {
+        logoEl.src = b.logo;
+        logoEl.classList.remove('hidden');
+        defaultIcon.classList.add('hidden');
+      } else {
+        logoEl.classList.add('hidden');
+        defaultIcon.classList.remove('hidden');
+      }
+
+      document.getElementById('brand-title-input').value = b.title;
+      document.getElementById('brand-subtitle-input').value = b.subtitle;
+      document.getElementById('brand-primary-input').value = b.primary;
+      document.getElementById('brand-secondary-input').value = b.secondary;
+    }
+
+    function applyPreset(primary, secondary) {
+      document.getElementById('brand-primary-input').value = primary;
+      document.getElementById('brand-secondary-input').value = secondary;
+    }
+
+    function handleLogoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxSize = 200;
+          let w = img.width, h = img.height;
+          if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
+          canvas.width = w; canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+          state.branding.logo = canvas.toDataURL('image/png', 0.85);
+          saveState();
+          applyBranding();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeLogo() {
+      state.branding.logo = '';
+      saveState();
+      applyBranding();
+    }
+
+    function saveBranding() {
+      state.branding.title = document.getElementById('brand-title-input').value.trim() || DEFAULT_STATE.branding.title;
+      state.branding.subtitle = document.getElementById('brand-subtitle-input').value.trim();
+      state.branding.primary = document.getElementById('brand-primary-input').value;
+      state.branding.secondary = document.getElementById('brand-secondary-input').value;
+      saveState();
+      applyBranding();
+      alert('העיצוב והמיתוג נשמרו בהצלחה!');
+    }
+
+    function resetBranding() {
+      if (!confirm('לאפס את העיצוב והמיתוג לברירת המחדל?')) return;
+      state.branding = structuredClone(DEFAULT_STATE.branding);
+      saveState();
+      applyBranding();
+    }
+
+    function switchTab(tab) {
+      const shiftsView = document.getElementById('view-shifts');
+      const procView = document.getElementById('view-procedures');
+      const tabShifts = document.getElementById('tab-shifts');
+      const tabProc = document.getElementById('tab-procedures');
+
+      if (tab === 'shifts') {
+        shiftsView.classList.remove('hidden');
+        procView.classList.add('hidden');
+        tabShifts.classList.add('tab-active');
+        tabShifts.classList.remove('bg-white/10', 'text-slate-200');
+        tabProc.classList.remove('tab-active');
+        tabProc.classList.add('bg-white/10', 'text-slate-200');
+      } else {
+        shiftsView.classList.add('hidden');
+        procView.classList.remove('hidden');
+        tabProc.classList.add('tab-active');
+        tabProc.classList.remove('bg-white/10', 'text-slate-200');
+        tabShifts.classList.remove('tab-active');
+        tabShifts.classList.add('bg-white/10', 'text-slate-200');
+        renderProcedures();
+      }
+    }
+
+    function handleAdminButton() {
+      if (isAdmin) {
+        document.getElementById('admin-panel').classList.toggle('hidden');
+      } else {
+        document.getElementById('admin-password-input').value = '';
+        document.getElementById('admin-login-error').classList.add('hidden');
+        openModal('admin-login-modal');
+      }
+    }
+
+    function submitAdminLogin(e) {
+      e.preventDefault();
+      const val = document.getElementById('admin-password-input').value;
+      if (val === state.adminPassword) {
+        isAdmin = true;
+        closeModal('admin-login-modal');
+        document.getElementById('admin-panel').classList.remove('hidden');
+        document.getElementById('admin-btn-icon').textContent = '🔓';
+        document.getElementById('admin-btn-text').textContent = 'פאנל ניהול פתוח';
+        document.getElementById('add-procedure-btn').classList.remove('hidden');
+        renderShifts();
+        renderProcedures();
+      } else {
+        document.getElementById('admin-login-error').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      isAdmin = false;
+      document.getElementById('admin-panel').classList.add('hidden');
+      document.getElementById('admin-btn-icon').textContent = '🔒';
+      document.getElementById('admin-btn-text').textContent = 'מצב ניהול';
+      document.getElementById('add-procedure-btn').classList.add('hidden');
+      renderShifts();
+      renderProcedures();
+    }
+
+    function openChangePasswordModal() {
+      document.getElementById('new-admin-password').value = '';
+      openModal('change-password-modal');
+    }
+
+    function submitChangePassword(e) {
+      e.preventDefault();
+      state.adminPassword = document.getElementById('new-admin-password').value;
+      saveState();
+      closeModal('change-password-modal');
+      alert('סיסמת הניהול עודכנה בהצלחה!');
+    }
+
+    function addShift(e) {
+      e.preventDefault();
+      const shift = {
+        id: 'shift-' + Date.now(),
+        date: document.getElementById('new-date').value,
+        title: document.getElementById('new-title').value.trim(),
+        time: document.getElementById('new-time').value.trim(),
+        capacity: parseInt(document.getElementById('new-capacity').value, 10) || 1,
+        attendees: []
+      };
+      state.shifts.push(shift);
+      saveState();
+      e.target.reset();
+      document.getElementById('new-capacity').value = '2';
+      renderShifts();
+    }
+
+    function deleteShift(id) {
+      if (!confirm('למחוק את המשמרת הזו לצמיתות?')) return;
+      state.shifts = state.shifts.filter(s => s.id !== id);
+      saveState();
+      renderShifts();
+    }
+
+    function loadSampleShifts() {
+      const today = new Date();
+      const fmt = d => d.toISOString().split('T')[0];
+      const d1 = new Date(today);
+      const d2 = new Date(today); d2.setDate(today.getDate() + 1);
+      const d3 = new Date(today); d3.setDate(today.getDate() + 2);
+
+      const samples = [
+        { id: 's-' + Date.now() + '1', date: fmt(d1), title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 3, attendees: ['נועה כהן'] },
+        { id: 's-' + Date.now() + '2', date: fmt(d1), title: 'משמרת ערב', time: '16:00 - 21:00', capacity: 2, attendees: ['דניאל לוי', 'מאיה שרון'] },
+        { id: 's-' + Date.now() + '3', date: fmt(d2), title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 2, attendees: [] },
+        { id: 's-' + Date.now() + '4', date: fmt(d3), title: 'משמרת צהריים', time: '12:00 - 17:00', capacity: 3, attendees: ['רוני אברהם'] }
+      ];
+      state.shifts.push(...samples);
+      saveState();
+      renderShifts();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      ['all', 'available', 'mine'].forEach(key => {
+        const btn = document.getElementById('filter-' + key);
+        if (key === f) {
+          btn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-white transition';
+        } else {
+          btn.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        }
+      });
+      const banner = document.getElementById('my-shifts-banner');
+      if (f === 'mine') {
+        banner.classList.remove('hidden');
+        document.getElementById('my-name-input').value = myUserName;
+      } else {
+        banner.classList.add('hidden');
+      }
+      renderShifts();
+    }
+
+    function updateMyName(val) {
+      myUserName = val.trim();
+      localStorage.setItem('shifts_my_name', myUserName);
+      renderShifts();
+    }
+
+    function clearDateFilter() {
+      document.getElementById('date-filter').value = '';
+      renderShifts();
+    }
+
+    function openRegisterModal(shiftId) {
+      selectedShiftId = shiftId;
+      const shift = state.shifts.find(s => s.id === shiftId);
+      if (!shift) return;
+      document.getElementById('register-shift-info').textContent = `${shift.title} · ${formatDateHeb(shift.date)} (${shift.time})`;
+      document.getElementById('register-name-input').value = myUserName || '';
+      openModal('register-modal');
+    }
+
+    function submitRegistration(e) {
+      e.preventDefault();
+      const name = document.getElementById('register-name-input').value.trim();
+      if (!name || !selectedShiftId) return;
+      const shift = state.shifts.find(s => s.id === selectedShiftId);
+      if (!shift) return;
+      if (shift.attendees.length >= shift.capacity) {
+        alert('המשמרת כבר מלאה.');
+        closeModal('register-modal');
+        return;
+      }
+      if (shift.attendees.includes(name)) {
+        alert('השם הזה כבר רשום למשמרת.');
+        return;
+      }
+      shift.attendees.push(name);
+      myUserName = name;
+      localStorage.setItem('shifts_my_name', name);
+      saveState();
+      closeModal('register-modal');
+      renderShifts();
+    }
+
+    function removeAttendee(shiftId, name) {
+      if (!confirm(`לבטל את הרישום של ${name}?`)) return;
+      const shift = state.shifts.find(s => s.id === shiftId);
+      if (!shift) return;
+      shift.attendees = shift.attendees.filter(a => a !== name);
+      saveState();
+      renderShifts();
+    }
+
+    function formatDateHeb(dateStr) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      return d.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function renderShifts() {
+      const container = document.getElementById('shifts-container');
+      const dateFilter = document.getElementById('date-filter').value;
+
+      const total = state.shifts.length;
+      const open = state.shifts.filter(s => s.attendees.length === 0).length;
+      const full = state.shifts.filter(s => s.attendees.length >= s.capacity).length;
+      const partial = total - open - full;
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-open').textContent = open;
+      document.getElementById('stat-partial').textContent = partial;
+      document.getElementById('stat-full').textContent = full;
+
+      let filtered = [...state.shifts].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+      if (dateFilter) filtered = filtered.filter(s => s.date === dateFilter);
+      if (currentFilter === 'available') filtered = filtered.filter(s => s.attendees.length < s.capacity);
+      if (currentFilter === 'mine') {
+        if (!myUserName) filtered = [];
+        else filtered = filtered.filter(s => s.attendees.some(a => a.includes(myUserName)));
+        document.getElementById('my-shifts-summary').textContent = `${filtered.length} משמרות`;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">
+          ${state.shifts.length === 0 ? 'אין עדיין משמרות. היכנסי למצב ניהול (סיסמה: 1234) כדי להוסיף משמרות.' : 'לא נמצאו משמרות תואמות לסינון שנבחר.'}
+        </div>`;
+        return;
+      }
+
+      const grouped = {};
+      filtered.forEach(s => {
+        if (!grouped[s.date]) grouped[s.date] = [];
+        grouped[s.date].push(s);
+      });
+
+      container.innerHTML = Object.keys(grouped).map(date => `
+        <div>
+          <h3 class="text-sm font-bold text-slate-600 mb-3 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-primary inline-block"></span>
+            ${formatDateHeb(date)}
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${grouped[date].map(s => {
+              const count = s.attendees.length;
+              const pct = Math.min(100, Math.round((count / s.capacity) * 100));
+              const isFull = count >= s.capacity;
+              const isPartial = count > 0 && !isFull;
+              const badgeClass = isFull ? 'bg-rose-100 text-rose-700' : (isPartial ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+              const barClass = isFull ? 'bg-rose-500' : (isPartial ? 'bg-amber-500' : 'bg-emerald-500');
+              const statusText = isFull ? 'תפוסה' : (isPartial ? 'מלאה חלקית' : 'פנויה');
+
+              return `
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between hover:shadow-md transition">
+                  <div>
+                    <div class="flex items-start justify-between gap-2 mb-2">
+                      <div>
+                        <h4 class="font-bold text-slate-900 text-base">${escapeHtml(s.title)}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">🕒 ${escapeHtml(s.time)}</p>
+                      </div>
+                      <span class="text-xs font-bold px-2.5 py-1 rounded-full ${badgeClass}">${statusText}</span>
+                    </div>
+
+                    <div class="mt-3 mb-3">
+                      <div class="flex justify-between text-xs text-slate-600 font-medium mb-1">
+                        <span>רשומים: ${count}/${s.capacity}</span>
+                        <span>${pct}%</span>
+                      </div>
+                      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full ${barClass} transition-all" style="width:${pct}%"></div>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5 mb-4 min-h-[28px]">
+                      ${s.attendees.length === 0 ? '<span class="text-xs text-slate-400">אין נרשמים עדיין</span>' :
+                        s.attendees.map(a => `
+                          <span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-medium px-2.5 py-1 rounded-full">
+                            ${escapeHtml(a)}
+                            <button onclick="removeAttendee('${s.id}', '${escapeAttr(a)}')" title="בטל רישום" class="text-slate-400 hover:text-red-600 font-bold mr-0.5">×</button>
+                          </span>
+                        `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                    <button onclick="openRegisterModal('${s.id}')" ${isFull ? 'disabled' : ''} class="flex-1 py-2 rounded-xl text-sm font-semibold transition ${isFull ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-primary hover-primary text-white shadow-sm'}">
+                      ${isFull ? 'המשמרת מלאה' : 'הירשם למשמרת'}
+                    </button>
+                    ${isAdmin ? `<button onclick="deleteShift('${s.id}')" title="מחק משמרת" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-bold">🗑</button>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openProcedureModal(id = null) {
+      document.getElementById('procedure-edit-id').value = id || '';
+      if (id) {
+        const p = state.procedures.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('procedure-modal-title').textContent = 'עריכת נוהל / הודעה';
+        document.getElementById('procedure-title-input').value = p.title;
+        document.getElementById('procedure-content-input').value = p.content;
+        document.getElementById('procedure-urgent-input').checked = !!p.urgent;
+      } else {
+        document.getElementById('procedure-modal-title').textContent = 'הוספת נוהל / הודעה';
+        document.getElementById('procedure-title-input').value = '';
+        document.getElementById('procedure-content-input').value = '';
+        document.getElementById('procedure-urgent-input').checked = false;
+      }
+      openModal('procedure-modal');
+    }
+
+    function submitProcedure(e) {
+      e.preventDefault();
+      const id = document.getElementById('procedure-edit-id').value;
+      const title = document.getElementById('procedure-title-input').value.trim();
+      const content = document.getElementById('procedure-content-input').value.trim();
+      const urgent = document.getElementById('procedure-urgent-input').checked;
+      const updatedAt = new Date().toLocaleDateString('he-IL');
+
+      if (id) {
+        const idx = state.procedures.findIndex(x => x.id === id);
+        if (idx > -1) state.procedures[idx] = { id, title, content, urgent, updatedAt };
+      } else {
+        state.procedures.unshift({ id: 'proc-' + Date.now(), title, content, urgent, updatedAt });
+      }
+      saveState();
+      closeModal('procedure-modal');
+      renderProcedures();
+    }
+
+    function deleteProcedure(id) {
+      if (!confirm('למחוק את הנוהל/ההודעה?')) return;
+      state.procedures = state.procedures.filter(x => x.id !== id);
+      saveState();
+      renderProcedures();
+    }
+
+    function renderProcedures() {
+      const container = document.getElementById('procedures-container');
+      document.getElementById('procedures-count-badge').textContent = state.procedures.length;
+      const sorted = [...state.procedures].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0));
+
+      if (sorted.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center text-slate-500">אין נהלים או הודעות כרגע.</div>`;
+        return;
+      }
+
+      container.innerHTML = sorted.map(p => `
+        <article class="bg-white rounded-2xl p-5 shadow-sm border ${p.urgent ? 'border-red-300 bg-red-50/40' : 'border-slate-200'}">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2">
+              ${p.urgent ? '<span class="bg-red-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">חשוב / דחוף</span>' : ''}
+              <h3 class="font-bold text-slate-900 text-base">${escapeHtml(p.title)}</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-400">עודכן: ${escapeHtml(p.updatedAt)}</span>
+              ${isAdmin ? `
+                <button onclick="openProcedureModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">ערוך</button>
+                <button onclick="deleteProcedure('${p.id}')" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-semibold text-red-600">מחק</button>
+              ` : ''}
+            </div>
+          </div>
+          <p class="text-sm text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(p.content)}</p>
+        </article>
+      `).join('');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function escapeAttr(str) {
+      return String(str).replace(/'/g, "\'");
+    }
+
+    applyBranding();
+    renderShifts();
+    renderProcedures();
+  </script>
+</body>
+</html>
