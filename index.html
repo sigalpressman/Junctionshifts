@@ -757,7 +757,6 @@
     }
 
     function parseShiftDateTimes(shift) {
-      // Parses date "YYYY-MM-DD" and time like "08:00 - 13:00"
       const dateStr = (shift.date || '').trim();
       const match = String(shift.time || '').match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
       if (!dateStr) return null;
@@ -783,8 +782,7 @@
       const times = parseShiftDateTimes(shift);
       if (!times) return '#';
       const title = encodeURIComponent(shift.title || 'משמרת');
-      const details = encodeURIComponent(`משמרת מתוך ${state.branding.title}
-שעות: ${shift.time}`);
+      const details = encodeURIComponent(`משמרת מתוך ${state.branding.title}\nשעות: ${shift.time}`);
       const dates = `${fmtCalDate(times.start)}/${fmtCalDate(times.end)}`;
       return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}`;
     }
@@ -794,8 +792,7 @@
       if (!shift) return;
       const times = parseShiftDateTimes(shift);
       if (!times) return;
-      const esc = s => String(s || '').replace(/[
-]+/g, '\n').replace(/,/g, '\,').replace(/;/g, '\;');
+      const esc = s => String(s || '').replace(/[\r\n]+/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
       const ics = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -809,8 +806,7 @@
         `DESCRIPTION:${esc(`משמרת מתוך ${state.branding.title} | שעות: ${shift.time}`)}`,
         'END:VEVENT',
         'END:VCALENDAR'
-      ].join('
-');
+      ].join('\r\n');
       const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1012,7 +1008,7 @@
       return new Date(dateStr + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
 
-    const ACTIVE_DAYS = new Set([0, 1, 2, 3, 4]); // Sunday (0) .. Thursday (4)
+    const ACTIVE_DAYS = new Set([0, 1, 2, 3, 4]);
 
     function toIsoDateLocal(dt) {
       const y = dt.getFullYear();
@@ -1022,8 +1018,7 @@
     }
 
     function getTodayIso() {
-      const now = new Date();
-      return toIsoDateLocal(now);
+      return toIsoDateLocal(new Date());
     }
 
     function nextActiveDateIso(afterIso) {
@@ -1031,9 +1026,7 @@
       const dt = new Date(y, m - 1, d);
       for (let i = 0; i < 14; i++) {
         dt.setDate(dt.getDate() + 1);
-        if (ACTIVE_DAYS.has(dt.getDay())) {
-          return toIsoDateLocal(dt);
-        }
+        if (ACTIVE_DAYS.has(dt.getDay())) return toIsoDateLocal(dt);
       }
       return afterIso;
     }
@@ -1041,22 +1034,18 @@
     function syncRollingShifts() {
       const todayIso = getTodayIso();
       if (!Array.isArray(state.shifts) || state.shifts.length === 0) return false;
-
       const remaining = state.shifts.filter(s => s.date && s.date >= todayIso);
       const removedCount = state.shifts.length - remaining.length;
       if (removedCount === 0) return false;
 
-      // Determine the latest active date to roll forward from
       const existingDates = remaining.map(s => s.date).filter(Boolean).sort();
       let anchorDate = existingDates.length ? existingDates[existingDates.length - 1] : todayIso;
       if (anchorDate < todayIso) anchorDate = todayIso;
 
-      // Template shifts from the most recent active day (or default shifts if none remain)
       const templateSource = remaining.length
         ? remaining.filter(s => s.date === existingDates[existingDates.length - 1])
         : [{ title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 2 }];
 
-      // Count how many active days to add (at least 1 per removed past day, capped to avoid runaway)
       const daysToAdd = Math.min(removedCount, 7);
       const added = [];
       let cursor = anchorDate;
@@ -1073,7 +1062,6 @@
           });
         });
       }
-
       state.shifts = [...remaining, ...added];
       saveState(true);
       return true;
