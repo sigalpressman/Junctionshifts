@@ -147,6 +147,9 @@
             <button type="button" onclick="pullFromCloud(true)" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-xs font-bold">
               משוך נתונים מהענן עכשיו
             </button>
+            <button type="button" onclick="copyShareLink()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow">
+              🔗 העתק קישור שיתוף לצוות
+            </button>
             <button type="button" onclick="disableCloudSync()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold">
               נתק סנכרון
             </button>
@@ -419,7 +422,26 @@
     let myUserPhone = localStorage.getItem('shifts_my_phone') || '';
     let pollTimer = null;
 
+    function readCloudConfigFromHash() {
+      try {
+        const hash = (window.location.hash || '').replace(/^#/, '');
+        if (!hash) return null;
+        const params = new URLSearchParams(hash);
+        const db = (params.get('db') || '').trim().replace(/\/+$/, '');
+        const room = (params.get('room') || 'main-shifts').trim() || 'main-shifts';
+        if (!db || !/^https?:\/\//i.test(db)) return null;
+        return { url: db, room };
+      } catch {
+        return null;
+      }
+    }
+
     function loadCloudConfig() {
+      const fromHash = readCloudConfigFromHash();
+      if (fromHash) {
+        try { localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(fromHash)); } catch {}
+        return fromHash;
+      }
       try {
         const raw = localStorage.getItem(CLOUD_CFG_KEY);
         if (!raw) return { url: '', room: 'main-shifts' };
@@ -427,6 +449,26 @@
         return { url: (p.url || '').trim().replace(/\/+$/, ''), room: (p.room || 'main-shifts').trim() };
       } catch {
         return { url: '', room: 'main-shifts' };
+      }
+    }
+
+    function copyShareLink() {
+      const url = (document.getElementById('firebase-url-input').value || cloudConfig.url || '').trim().replace(/\/+$/, '');
+      const room = (document.getElementById('firebase-room-input').value || cloudConfig.room || 'main-shifts').trim() || 'main-shifts';
+      if (!url) {
+        alert('יש להזין קודם כתובת Firebase Database URL.');
+        return;
+      }
+      const base = window.location.href.split('#')[0];
+      const shareUrl = `${base}#db=${encodeURIComponent(url)}&room=${encodeURIComponent(room)}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          alert('קישור השיתוף הועתק! שלחי אותו לצוות בוואטסאפ — כל מי שיפתח יסתנכרן אוטומטית.');
+        }).catch(() => {
+          prompt('העתיקי את קישור השיתוף הזה:', shareUrl);
+        });
+      } else {
+        prompt('העתיקי את קישור השיתוף הזה:', shareUrl);
       }
     }
 
