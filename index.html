@@ -5,10 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ניהול והרשמה למשמרות</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
-  <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
-  <link id="dynamic-manifest" rel="manifest" href="" />
-  <meta name="theme-color" content="#0f172a" />
   <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -278,7 +274,7 @@
           <input id="register-name-input" type="text" required placeholder="למשל: דנה לוי" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">מספר טלפון (ליצירת קשר מהירה בזמן אמת)</label>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">מספר טלפון (לתזכורות SMS / WhatsApp - מוצג למנהל בלבד)</label>
           <input id="register-phone-input" type="tel" required placeholder="050-1234567" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-left" dir="ltr" />
         </div>
         <div class="flex justify-end gap-2">
@@ -543,7 +539,6 @@
         const remoteTs = Number(normalized.updatedAt) || 0;
         if (remoteTs >= localTs || showAlert) {
           state = normalized;
-          syncRollingShifts();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           applyBranding();
           renderShifts();
@@ -702,122 +697,6 @@
       document.getElementById('brand-subtitle-input').value = b.subtitle;
       document.getElementById('brand-primary-input').value = b.primary;
       document.getElementById('brand-secondary-input').value = b.secondary;
-      updateAppIconsAndManifest(b);
-    }
-
-    function generateDefaultIconDataUrl(title, primary) {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 192;
-        canvas.height = 192;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = primary || '#2563eb';
-        ctx.fillRect(0, 0, 192, 192);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 96px Heebo, Arial, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const ch = (title || 'מ').trim().charAt(0) || 'מ';
-        ctx.fillText(ch, 96, 102);
-        return canvas.toDataURL('image/png');
-      } catch {
-        return '';
-      }
-    }
-
-    let currentManifestUrl = null;
-    function updateAppIconsAndManifest(b) {
-      const iconUrl = b.logo || generateDefaultIconDataUrl(b.title, b.primary);
-      const fav = document.getElementById('dynamic-favicon');
-      const apple = document.getElementById('dynamic-apple-icon');
-      const themeMeta = document.querySelector('meta[name="theme-color"]');
-      if (fav && iconUrl) fav.href = iconUrl;
-      if (apple && iconUrl) apple.href = iconUrl;
-      if (themeMeta && b.secondary) themeMeta.content = b.secondary;
-
-      const manifestLink = document.getElementById('dynamic-manifest');
-      if (manifestLink && iconUrl) {
-        const manifest = {
-          name: b.title || 'לוח משמרות',
-          short_name: (b.title || 'משמרות').slice(0, 12),
-          start_url: window.location.href,
-          display: 'standalone',
-          background_color: '#f8fafc',
-          theme_color: b.secondary || '#0f172a',
-          icons: [
-            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-        if (currentManifestUrl) URL.revokeObjectURL(currentManifestUrl);
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-        currentManifestUrl = URL.createObjectURL(blob);
-        manifestLink.href = currentManifestUrl;
-      }
-    }
-
-    function parseShiftDateTimes(shift) {
-      // Parses date "YYYY-MM-DD" and time like "08:00 - 13:00"
-      const dateStr = (shift.date || '').trim();
-      const match = String(shift.time || '').match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
-      if (!dateStr) return null;
-      const [y, m, d] = dateStr.split('-').map(Number);
-      if (!y || !m || !d) return null;
-      let startH = 9, startMin = 0, endH = 12, endMin = 0;
-      if (match) {
-        startH = Number(match[1]); startMin = Number(match[2]);
-        endH = Number(match[3]); endMin = Number(match[4]);
-      }
-      const start = new Date(y, m - 1, d, startH, startMin, 0);
-      const end = new Date(y, m - 1, d, endH, endMin, 0);
-      if (end <= start) end.setDate(end.getDate() + 1);
-      return { start, end };
-    }
-
-    function fmtCalDate(dt) {
-      const pad = n => String(n).padStart(2, '0');
-      return `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
-    }
-
-    function buildGoogleCalendarUrl(shift) {
-      const times = parseShiftDateTimes(shift);
-      if (!times) return '#';
-      const title = encodeURIComponent(shift.title || 'משמרת');
-      const details = encodeURIComponent(`משמרת מתוך ${state.branding.title}
-שעות: ${shift.time}`);
-      const dates = `${fmtCalDate(times.start)}/${fmtCalDate(times.end)}`;
-      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dates}&details=${details}`;
-    }
-
-    function downloadIcs(shiftId) {
-      const shift = state.shifts.find(s => s.id === shiftId);
-      if (!shift) return;
-      const times = parseShiftDateTimes(shift);
-      if (!times) return;
-      const esc = s => String(s || '').replace(/[
-]+/g, '\n').replace(/,/g, '\,').replace(/;/g, '\;');
-      const ics = [
-        'BEGIN:VCALENDAR',
-        'VERSION:2.0',
-        'PRODID:-//Shifts App//HE',
-        'BEGIN:VEVENT',
-        `UID:${shift.id}@shifts-app`,
-        `DTSTAMP:${fmtCalDate(new Date())}Z`,
-        `DTSTART:${fmtCalDate(times.start)}`,
-        `DTEND:${fmtCalDate(times.end)}`,
-        `SUMMARY:${esc(shift.title)}`,
-        `DESCRIPTION:${esc(`משמרת מתוך ${state.branding.title} | שעות: ${shift.time}`)}`,
-        'END:VEVENT',
-        'END:VCALENDAR'
-      ].join('
-');
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `shift-${shift.date}.ics`;
-      a.click();
-      URL.revokeObjectURL(url);
     }
 
     function applyPreset(primary, secondary) {
@@ -1012,77 +891,9 @@
       return new Date(dateStr + 'T00:00:00').toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     }
 
-    const ACTIVE_DAYS = new Set([0, 1, 2, 3, 4]); // Sunday (0) .. Thursday (4)
-
-    function toIsoDateLocal(dt) {
-      const y = dt.getFullYear();
-      const m = String(dt.getMonth() + 1).padStart(2, '0');
-      const d = String(dt.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function getTodayIso() {
-      const now = new Date();
-      return toIsoDateLocal(now);
-    }
-
-    function nextActiveDateIso(afterIso) {
-      const [y, m, d] = afterIso.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      for (let i = 0; i < 14; i++) {
-        dt.setDate(dt.getDate() + 1);
-        if (ACTIVE_DAYS.has(dt.getDay())) {
-          return toIsoDateLocal(dt);
-        }
-      }
-      return afterIso;
-    }
-
-    function syncRollingShifts() {
-      const todayIso = getTodayIso();
-      if (!Array.isArray(state.shifts) || state.shifts.length === 0) return false;
-
-      const remaining = state.shifts.filter(s => s.date && s.date >= todayIso);
-      const removedCount = state.shifts.length - remaining.length;
-      if (removedCount === 0) return false;
-
-      // Determine the latest active date to roll forward from
-      const existingDates = remaining.map(s => s.date).filter(Boolean).sort();
-      let anchorDate = existingDates.length ? existingDates[existingDates.length - 1] : todayIso;
-      if (anchorDate < todayIso) anchorDate = todayIso;
-
-      // Template shifts from the most recent active day (or default shifts if none remain)
-      const templateSource = remaining.length
-        ? remaining.filter(s => s.date === existingDates[existingDates.length - 1])
-        : [{ title: 'משמרת בוקר', time: '08:00 - 13:00', capacity: 2 }];
-
-      // Count how many active days to add (at least 1 per removed past day, capped to avoid runaway)
-      const daysToAdd = Math.min(removedCount, 7);
-      const added = [];
-      let cursor = anchorDate;
-      for (let i = 0; i < daysToAdd; i++) {
-        cursor = nextActiveDateIso(cursor);
-        templateSource.forEach((tpl, idx) => {
-          added.push({
-            id: `shift-${cursor}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-            date: cursor,
-            title: tpl.title || 'משמרת',
-            time: tpl.time || '08:00 - 13:00',
-            capacity: Number(tpl.capacity) || 2,
-            attendees: []
-          });
-        });
-      }
-
-      state.shifts = [...remaining, ...added];
-      saveState(true);
-      return true;
-    }
-
     function renderShifts() {
       const container = document.getElementById('shifts-container');
       const dateFilter = document.getElementById('date-filter').value;
-      syncRollingShifts();
       const total = state.shifts.length;
       const open = state.shifts.filter(s => s.attendees.length === 0).length;
       const full = state.shifts.filter(s => s.attendees.length >= s.capacity).length;
@@ -1131,25 +942,19 @@
                       <div class="flex justify-between text-xs text-slate-600 font-medium mb-1"><span>רשומים: ${count}/${s.capacity}</span><span>${pct}%</span></div>
                       <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${barClass}" style="width:${pct}%"></div></div>
                     </div>
-                    <div class="mb-4 min-h-[28px] space-y-2">
+                    <div class="mb-4 min-h-[28px] ${isAdmin ? 'space-y-2' : 'flex flex-wrap gap-1.5'}">
                       ${s.attendees.length === 0 ? '<span class="text-xs text-slate-400">אין נרשמים עדיין</span>' : s.attendees.map(a => {
                         const name = getAttendeeName(a), phone = getAttendeePhone(a);
+                        if (!isAdmin) return `<span class="inline-flex items-center gap-1 bg-slate-100 text-slate-700 text-xs font-medium px-2.5 py-1 rounded-full">${escapeHtml(name)}<button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" class="text-slate-400 hover:text-red-600 font-bold mr-0.5">×</button></span>`;
                         const msg = encodeURIComponent(buildReminderMessage(s, name));
                         return `<div class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <div class="text-xs font-bold text-slate-800">${escapeHtml(name)}</div>
-                            <div class="text-[11px] text-slate-500" dir="ltr">${phone ? escapeHtml(phone) : 'ללא טלפון'}</div>
-                          </div>
+                          <div><div class="text-xs font-bold text-slate-800">${escapeHtml(name)}</div><div class="text-[11px] text-slate-500" dir="ltr">${phone ? escapeHtml(phone) : 'ללא טלפון'}</div></div>
                           <div class="flex items-center gap-1.5">
-                            ${phone ? `<a href="tel:${formatPhoneForSms(phone)}" class="px-2 py-1 rounded-lg bg-slate-200 text-slate-800 text-[11px] font-bold">חייג</a><a href="https://wa.me/${formatPhoneForWhatsApp(phone)}?text=${msg}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">WhatsApp</a>` : ''}
-                            <button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold" title="בטל רישום">×</button>
+                            ${phone ? `<a href="sms:${formatPhoneForSms(phone)}?body=${msg}" class="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold">SMS</a><a href="https://wa.me/${formatPhoneForWhatsApp(phone)}?text=${msg}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold">WhatsApp</a>` : ''}
+                            <button onclick="removeAttendee('${s.id}', '${escapeAttr(name)}')" class="px-2 py-1 rounded-lg bg-red-50 text-red-600 text-[11px] font-bold">×</button>
                           </div>
                         </div>`;
                       }).join('')}
-                    </div>
-                    <div class="mb-3 flex flex-wrap gap-1.5">
-                      <a href="${buildGoogleCalendarUrl(s)}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition">📅 הוסף ל-Google Calendar</a>
-                      <button type="button" onclick="downloadIcs('${s.id}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold transition">⬇ קובץ יומן (.ics)</button>
                     </div>
                   </div>
                   <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
